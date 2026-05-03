@@ -1,0 +1,16 @@
+.git
+.gitignore
+.env
+README.md
+*.md
+.vscode
+.idea
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+bonmech-server
+*.exe
+scripts/
+frontend/node_modules/

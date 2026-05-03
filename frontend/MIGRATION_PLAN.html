@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BonMech Migration Plan: Static to Go Server</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            line-height: 1.6;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        h1 {
+            color: #4F46E5;
+            border-bottom: 3px solid #4F46E5;
+            padding-bottom: 10px;
+        }
+        h2 {
+            color: #2563EB;
+            margin-top: 30px;
+            border-left: 4px solid #2563EB;
+            padding-left: 15px;
+        }
+        h3 {
+            color: #1E40AF;
+            margin-top: 20px;
+        }
+        .section {
+            background: white;
+            padding: 25px;
+            margin: 20px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .status {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 0.85em;
+        }
+        .status.critical { background: #FEE2E2; color: #991B1B; }
+        .status.important { background: #FEF3C7; color: #92400E; }
+        .status.optional { background: #DBEAFE; color: #1E40AF; }
+        .pros-cons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin: 15px 0;
+        }
+        .pros, .cons {
+            padding: 15px;
+            border-radius: 6px;
+        }
+        .pros {
+            background: #ECFDF5;
+            border-left: 4px solid #10B981;
+        }
+        .cons {
+            background: #FEF2F2;
+            border-left: 4px solid #EF4444;
+        }
+        .pros h4, .cons h4 {
+            margin-top: 0;
+        }
+        ul, ol {
+            margin: 10px 0;
+        }
+        li {
+            margin: 8px 0;
+        }
+        code {
+            background: #F3F4F6;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+        }
+        pre {
+            background: #1F2937;
+            color: #F3F4F6;
+            padding: 15px;
+            border-radius: 6px;
+            overflow-x: auto;
+        }
+        .timeline {
+            position: relative;
+            padding-left: 30px;
+        }
+        .timeline-item {
+            position: relative;
+            padding-bottom: 20px;
+        }
+        .timeline-item::before {
+            content: '';
+            position: absolute;
+            left: -24px;
+            top: 5px;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #4F46E5;
+            border: 3px solid white;
+            box-shadow: 0 0 0 2px #4F46E5;
+        }
+        .timeline-item::after {
+            content: '';
+            position: absolute;
+            left: -19px;
+            top: 17px;
+            width: 2px;
+            height: calc(100% - 12px);
+            background: #CBD5E1;
+        }
+        .timeline-item:last-child::after {
+            display: none;
+        }
+        .warning {
+            background: #FFFBEB;
+            border-left: 4px solid #F59E0B;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        .info {
+            background: #EFF6FF;
+            border-left: 4px solid #3B82F6;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 15px 0;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #E5E7EB;
+        }
+        th {
+            background: #F9FAFB;
+            font-weight: 600;
+        }
+        .file-tree {
+            font-family: 'Courier New', monospace;
+            background: #F9FAFB;
+            padding: 15px;
+            border-radius: 6px;
+            border: 1px solid #E5E7EB;
+        }
+    </style>
+</head>
+<body>
+    <h1>🚀 BonMech Migration Plan: Static Site → Go Server with SMTP2GO</h1>
+    
+    <div class="section">
+        <h2>📋 Executive Summary</h2>
+        <p>This plan outlines the migration of the BonMech website from a static Vite build with Formspree to a lean Go server handling form submissions via SMTP2GO. The project will use Mise for Go version management and target Coolify for deployment.</p>
+        
+        <table>
+            <tr>
+                <th>Current State</th>
+                <th>Target State</th>
+            </tr>
+            <tr>
+                <td>
+                    ✓ React + TypeScript + Vite<br>
+                    ✓ Static files served<br>
+                    ✓ Formspree for forms<br>
+                    ✓ Client-side only
+                </td>
+                <td>
+                    ✓ React frontend (unchanged)<br>
+                    ✓ Go HTTP server<br>
+                    ✓ SMTP2GO email delivery<br>
+                    ✓ Embedded static files<br>
+                    ✓ Single binary deployment
+                </td>
+            </tr>
+        </table>
+    </div>
+
+    <div class="section">
+        <h2>🎯 Key Objectives</h2>
+        <ol>
+            <li><strong>Replace Formspree</strong> with self-hosted form handling via SMTP2GO</li>
+            <li><strong>Minimal footprint</strong>: Lean Go server with no external dependencies</li>
+            <li><strong>Mise-managed Go</strong>: Local development without system Go installation</li>
+            <li><strong>Coolify deployment</strong>: Test environment before production migration</li>
+            <li><strong>Optional local build</strong>: Evaluate feasibility of committing binary</li>
+        </ol>
+    </div>
+
+    <div class="section">
+        <h2>📁 Proposed File Structure</h2>
+        <div class="file-tree">
+bonmech/
+├── .mise.toml                 # Mise configuration for Go version
+├── go.mod                     # Go module definition
+├── go.sum                     # Dependency checksums
+├── main.go                    # Main server entry point
+├── server/
+│   ├── handlers.go           # HTTP handlers (form, static)
+│   ├── email.go              # SMTP2GO email sending
+│   └── middleware.go         # CORS, logging, security headers
+├── frontend/                  # React app (existing src/ moved)
+│   ├── src/
+│   ├── public/
+│   ├── index.html
+│   ├── package.json
+│   ├── vite.config.ts
+│   └── ...
+├── dist/                      # Vite build output (gitignored)
+├── embed/                     # Go embed wrapper (optional approach)
+│   └── static.go
+├── Dockerfile                 # Coolify deployment
+├── .dockerignore
+├── .env.example              # Environment variables template
+├── README.md                 # Updated documentation
+└── scripts/
+    ├── build.sh              # Local build script
+    └── dev.sh                # Local development script
+        </div>
+    </div>
+
+    <div class="section">
+        <h2>🔧 Technical Implementation</h2>
+        
+        <h3>Phase 1: Go Setup with Mise <span class="status critical">CRITICAL</span></h3>
+        <div class="timeline">
+            <div class="timeline-item">
+                <strong>1.1 Initialize Mise Configuration</strong>
+                <p>Create <code>.mise.toml</code> in repository root:</p>
+                <pre>[tools]
+go = "1.23"  # Latest stable as of May 2026
+
+[env]
+CGO_ENABLED = "0"  # Static binary compilation
+GOOS = "linux"     # Target platform</pre>
+            </div>
+            
+            <div class="timeline-item">
+                <strong>1.2 Install Go via Mise</strong>
+                <p>Run: <code>mise install</code></p>
+                <p>Mise will download and manage Go 1.23 automatically</p>
+            </div>
+            
+            <div class="timeline-item">
+                <strong>1.3 Initialize Go Module</strong>
+                <pre>mise exec -- go mod init github.com/ehwus/bonmech
+mise exec -- go get github.com/joho/godotenv</pre>
+                <p>Note: No SMTP library needed - using <code>net/smtp</code> from stdlib</p>
+            </div>
+        </div>
+
+        <h3>Phase 2: Go Server Implementation <span class="status critical">CRITICAL</span></h3>
+        <div class="timeline">
+            <div class="timeline-item">
+                <strong>2.1 Main Server (<code>main.go</code>)</strong>
+                <ul>
+                    <li>HTTP server on configurable port (default: 8080)</li>
+                    <li>Embed static files using <code>embed.FS</code></li>
+                    <li>Graceful shutdown handling</li>
+                    <li>Environment variable loading</li>
+                </ul>
+            </div>
+            
+            <div class="timeline-item">
+                <strong>2.2 Form Handler (<code>server/handlers.go</code>)</strong>
+                <ul>
+                    <li>POST endpoint: <code>/api/submit-form</code></li>
+                    <li>JSON request body validation</li>
+                    <li>Rate limiting (prevent spam)</li>
+                    <li>Input sanitization</li>
+                    <li>Response: <code>{"success": true, "message": "..."}</code></li>
+                </ul>
+            </div>
+            
+            <div class="timeline-item">
+                <strong>2.3 SMTP2GO Integration (<code>server/email.go</code>)</strong>
+                <ul>
+                    <li>SMTP authentication via API key</li>
+                    <li>Template-based email formatting</li>
+                    <li>Error handling with retry logic</li>
+                    <li>Email to: <code>info@bonmech.ca</code></li>
+                </ul>
+                
+                <div class="info">
+                    <strong>📧 SMTP2GO Configuration Required:</strong>
+                    <ul>
+                        <li>Server: <code>mail.smtp2go.com</code></li>
+                        <li>Port: <code>587</code> (TLS) or <code>2525</code> (alternative)</li>
+                        <li>Auth: API Key or Username/Password</li>
+                        <li>From address must be verified domain</li>
+                    </ul>
+                </div>
+            </div>
+            
+            <div class="timeline-item">
+                <strong>2.4 Static File Serving</strong>
+                <ul>
+                    <li>Embed <code>dist/</code> folder at compile time</li>
+                    <li>Serve SPA with proper fallback routing</li>
+                    <li>Cache headers for assets</li>
+                    <li>Gzip compression middleware</li>
+                </ul>
+            </div>
+        </div>
+
+        <h3>Phase 3: Frontend Updates <span class="status important">IMPORTANT</span></h3>
+        <div class="timeline">
+            <div class="timeline-item">
+                <strong>3.1 Update Form Component (<code>src/components/Form.tsx</code>)</strong>
+                <ul>
+                    <li>Change endpoint from Formspree to <code>/api/submit-form</code></li>
+                    <li>Remove Formspree ID constant</li>
+                    <li>Update error handling for new API response format</li>
+                    <li>Add loading state during submission</li>
+                </ul>
+            </div>
+            
+            <div class="timeline-item">
+                <strong>3.2 Environment Variables</strong>
+                <ul>
+                    <li>Remove <code>VITE_FORMSPREE_ID</code></li>
+                    <li>API endpoint can be relative (same origin)</li>
+                </ul>
+            </div>
+            
+            <div class="timeline-item">
+                <strong>3.3 Build Process</strong>
+                <ul>
+                    <li>No changes to Vite build: <code>bun build</code></li>
+                    <li>Output remains in <code>dist/</code></li>
+                </ul>
+            </div>
+        </div>
+
+        <h3>Phase 4: Development Environment <span class="status important">IMPORTANT</span></h3>
+        <div class="timeline">
+            <div class="timeline-item">
+                <strong>4.1 Local Development Script (<code>scripts/dev.sh</code>)</strong>
+                <pre>#!/bin/bash
+# Terminal 1: Frontend dev server
+bun dev
+
+# Terminal 2: Go server (proxy API requests)
+mise exec -- go run main.go</pre>
+                <p>Configure Vite proxy to forward <code>/api/*</code> to Go server (port 8080)</p>
+            </div>
+            
+            <div class="timeline-item">
+                <strong>4.2 Environment Variables (<code>.env.example</code>)</strong>
+                <pre>SMTP_HOST=mail.smtp2go.com
+SMTP_PORT=587
+SMTP_USERNAME=your_smtp2go_username
+SMTP_PASSWORD=your_smtp2go_api_key
+SMTP_FROM=noreply@bonmech.ca
+SMTP_TO=info@bonmech.ca
+PORT=8080</pre>
+            </div>
+        </div>
+
+        <h3>Phase 5: Coolify Deployment <span class="status critical">CRITICAL</span></h3>
+        <div class="timeline">
+            <div class="timeline-item">
+                <strong>5.1 Multi-Stage Dockerfile</strong>
+                <pre># Stage 1: Build frontend
+FROM oven/bun:1 AS frontend-builder
+WORKDIR /app/frontend
+COPY package.json bun.lockb ./
+RUN bun install --frozen-lockfile
+COPY . .
+RUN bun run build
+
+# Stage 2: Build Go binary
+FROM golang:1.23-alpine AS go-builder
+WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+COPY --from=frontend-builder /app/frontend/dist ./dist
+RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s" -o bonmech-server .
+
+# Stage 3: Minimal runtime
+FROM alpine:latest
+RUN apk --no-cache add ca-certificates
+WORKDIR /root/
+COPY --from=go-builder /app/bonmech-server .
+EXPOSE 8080
+CMD ["./bonmech-server"]</pre>
+                <p><strong>Final image size:</strong> ~15-20MB (Alpine + static binary)</p>
+            </div>
+            
+            <div class="timeline-item">
+                <strong>5.2 Coolify Configuration</strong>
+                <ul>
+                    <li>Repository: <code>https://github.com/ehwus/bonmech</code></li>
+                    <li>Branch: <code>staging</code> (for testing)</li>
+                    <li>Build method: Dockerfile</li>
+                    <li>Port: 8080</li>
+                    <li>Environment variables: Set via Coolify UI</li>
+                    <li>Health check: <code>GET /health</code></li>
+                </ul>
+            </div>
+            
+            <div class="timeline-item">
+                <strong>5.3 Testing Checklist</strong>
+                <ul>
+                    <li>✓ Site loads correctly</li>
+                    <li>✓ All static assets served (CSS, JS, images)</li>
+                    <li>✓ Form submission works</li>
+                    <li>✓ Email received via SMTP2GO</li>
+                    <li>✓ Error handling (invalid input, server errors)</li>
+                    <li>✓ Mobile responsiveness unchanged</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="section">
+        <h2>💾 Binary in Git: Feasibility Analysis</h2>
+        <p><strong>Question:</strong> Should we commit the compiled Go binary to skip building on Coolify?</p>
+        
+        <div class="pros-cons">
+            <div class="pros">
+                <h4>✅ Pros</h4>
+                <ul>
+                    <li>Faster deployments (no build time)</li>
+                    <li>Exact binary tested locally</li>
+                    <li>No build dependencies on server</li>
+                    <li>Coolify simply runs the binary</li>
+                </ul>
+            </div>
+            <div class="cons">
+                <h4>❌ Cons</h4>
+                <ul>
+                    <li>Binary size in git (~10-15MB)</li>
+                    <li>Different OS/arch requires rebuilds</li>
+                    <li>Git bloat over time</li>
+                    <li>Security: harder to audit changes</li>
+                    <li>Lost build metadata/debugging</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="warning">
+            <strong>⚠️ Recommendation: DO NOT commit binary</strong>
+            <p>Instead, use one of these approaches:</p>
+            <ol>
+                <li><strong>Dockerfile (recommended)</strong>: Coolify builds in container - consistent, reproducible</li>
+                <li><strong>GitHub Actions</strong>: Build binary, upload as release artifact, Coolify pulls artifact</li>
+                <li><strong>Coolify build cache</strong>: First build ~30s, subsequent ~5s with layer caching</li>
+            </ol>
+            <p><strong>Verdict:</strong> Multi-stage Docker build is optimal. Build time: ~30-45s total, tiny final image.</p>
+        </div>
+
+        <h3>Alternative: GitHub Actions + Release Artifacts <span class="status optional">OPTIONAL</span></h3>
+        <p>If you really want to avoid building on Coolify:</p>
+        <pre># .github/workflows/build.yml
+name: Build Binary
+on:
+  push:
+    tags: ['v*']
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+      - uses: actions/setup-go@v5
+      - run: bun install && bun build
+      - run: CGO_ENABLED=0 go build -o bonmech-server
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bonmech-server
+          path: bonmech-server</pre>
+        <p>Then Coolify downloads artifact instead of building. <strong>Added complexity vs minimal benefit.</strong></p>
+    </div>
+
+    <div class="section">
+        <h2>🔒 Security Considerations</h2>
+        <ul>
+            <li><strong>SMTP Credentials:</strong> Never commit to git - use Coolify environment variables</li>
+            <li><strong>Rate Limiting:</strong> Max 10 submissions per IP per hour</li>
+            <li><strong>Input Validation:</strong> Sanitize all form fields, validate email format</li>
+            <li><strong>CORS:</strong> Only allow same-origin API requests</li>
+            <li><strong>HTTPS:</strong> Coolify handles TLS termination</li>
+            <li><strong>No SMTP Auth in Logs:</strong> Redact credentials from error messages</li>
+        </ul>
+    </div>
+
+    <div class="section">
+        <h2>📊 Migration Timeline</h2>
+        
+        <table>
+            <tr>
+                <th>Phase</th>
+                <th>Tasks</th>
+                <th>Estimated Time</th>
+            </tr>
+            <tr>
+                <td><strong>Setup</strong></td>
+                <td>Mise config, Go module init, restructure files</td>
+                <td>30 minutes</td>
+            </tr>
+            <tr>
+                <td><strong>Go Server</strong></td>
+                <td>Main server, handlers, SMTP integration, embedding</td>
+                <td>2-3 hours</td>
+            </tr>
+            <tr>
+                <td><strong>Frontend</strong></td>
+                <td>Update Form.tsx, remove Formspree</td>
+                <td>30 minutes</td>
+            </tr>
+            <tr>
+                <td><strong>Local Testing</strong></td>
+                <td>Dev environment, test form submission</td>
+                <td>1 hour</td>
+            </tr>
+            <tr>
+                <td><strong>Dockerization</strong></td>
+                <td>Dockerfile, .dockerignore, local build test</td>
+                <td>1 hour</td>
+            </tr>
+            <tr>
+                <td><strong>Coolify Deploy</strong></td>
+                <td>Setup staging, configure env vars, test</td>
+                <td>1-2 hours</td>
+            </tr>
+            <tr>
+                <td><strong>Production</strong></td>
+                <td>DNS update, deploy to prod, monitor</td>
+                <td>30 minutes</td>
+            </tr>
+            <tr>
+                <td colspan="2"><strong>Total Estimated Time</strong></td>
+                <td><strong>6-8 hours</strong></td>
+            </tr>
+        </table>
+    </div>
+
+    <div class="section">
+        <h2>✅ Pre-Migration Checklist</h2>
+        <ul>
+            <li>[ ] SMTP2GO account created and API key obtained</li>
+            <li>[ ] Sending domain verified in SMTP2GO (<code>bonmech.ca</code>)</li>
+            <li>[ ] Coolify staging environment prepared</li>
+            <li>[ ] Mise installed on local machine (<code>mise --version</code>)</li>
+            <li>[ ] Git branch created: <code>feature/go-server-migration</code></li>
+            <li>[ ] Current site backed up</li>
+            <li>[ ] Monitoring/alerts configured for email delivery</li>
+        </ul>
+    </div>
+
+    <div class="section">
+        <h2>🧪 Testing Strategy</h2>
+        
+        <h3>Local Testing</h3>
+        <ol>
+            <li>Run Go server: <code>mise exec -- go run main.go</code></li>
+            <li>Run frontend dev: <code>bun dev</code></li>
+            <li>Submit test form with real SMTP credentials</li>
+            <li>Verify email received at <code>info@bonmech.ca</code></li>
+            <li>Test error cases: invalid email, missing fields, server down</li>
+        </ol>
+
+        <h3>Staging (Coolify)</h3>
+        <ol>
+            <li>Deploy to <code>staging.bonmech.ca</code> subdomain</li>
+            <li>Full E2E test: form → Go server → SMTP2GO → email inbox</li>
+            <li>Load test: 50 concurrent form submissions</li>
+            <li>Monitor logs for errors</li>
+            <li>Check response times (target: <200ms for API)</li>
+        </ol>
+
+        <h3>Production Deployment</h3>
+        <ol>
+            <li>Deploy during low-traffic window</li>
+            <li>Keep Formspree active for 7 days (rollback option)</li>
+            <li>Monitor email delivery rate (should be 100%)</li>
+            <li>Check error rates in server logs</li>
+            <li>User acceptance test after 24 hours</li>
+        </ol>
+    </div>
+
+    <div class="section">
+        <h2>📝 Environment Variables Summary</h2>
+        
+        <table>
+            <tr>
+                <th>Variable</th>
+                <th>Description</th>
+                <th>Example</th>
+            </tr>
+            <tr>
+                <td><code>SMTP_HOST</code></td>
+                <td>SMTP2GO server address</td>
+                <td><code>mail.smtp2go.com</code></td>
+            </tr>
+            <tr>
+                <td><code>SMTP_PORT</code></td>
+                <td>SMTP port (TLS)</td>
+                <td><code>587</code></td>
+            </tr>
+            <tr>
+                <td><code>SMTP_USERNAME</code></td>
+                <td>SMTP2GO username/API key</td>
+                <td><code>bonmech-api-key</code></td>
+            </tr>
+            <tr>
+                <td><code>SMTP_PASSWORD</code></td>
+                <td>SMTP2GO password/secret</td>
+                <td><code>********</code></td>
+            </tr>
+            <tr>
+                <td><code>SMTP_FROM</code></td>
+                <td>From address (verified)</td>
+                <td><code>noreply@bonmech.ca</code></td>
+            </tr>
+            <tr>
+                <td><code>SMTP_TO</code></td>
+                <td>Recipient email</td>
+                <td><code>info@bonmech.ca</code></td>
+            </tr>
+            <tr>
+                <td><code>PORT</code></td>
+                <td>Server port</td>
+                <td><code>8080</code></td>
+            </tr>
+            <tr>
+                <td><code>RATE_LIMIT</code></td>
+                <td>Max submissions/hour/IP</td>
+                <td><code>10</code></td>
+            </tr>
+        </table>
+    </div>
+
+    <div class="section">
+        <h2>🔄 Rollback Plan</h2>
+        <div class="warning">
+            <strong>If issues arise in production:</strong>
+            <ol>
+                <li><strong>Immediate:</strong> Revert Coolify deployment to previous version (1-click rollback)</li>
+                <li><strong>Frontend:</strong> Temporarily restore Formspree endpoint in <code>Form.tsx</code></li>
+                <li><strong>DNS:</strong> Point back to old static host if needed</li>
+                <li><strong>Timeline:</strong> Rollback possible within 5 minutes</li>
+            </ol>
+            <p><strong>Keep Formspree account active for 14 days post-migration.</strong></p>
+        </div>
+    </div>
+
+    <div class="section">
+        <h2>📈 Success Metrics</h2>
+        <ul>
+            <li>✓ 100% form submission success rate</li>
+            <li>✓ <500ms API response time (p95)</li>
+            <li>✓ Email delivery within 5 seconds</li>
+            <li>✓ Zero spam submissions reaching inbox</li>
+            <li>✓ Server uptime >99.9%</li>
+            <li>✓ Docker image <20MB</li>
+            <li>✓ Build time <60 seconds</li>
+        </ul>
+    </div>
+
+    <div class="section">
+        <h2>🎓 Next Steps</h2>
+        <ol>
+            <li><strong>Get SMTP2GO credentials</strong> - Sign up and verify sending domain</li>
+            <li><strong>Create feature branch</strong> - <code>git checkout -b feature/go-server-migration</code></li>
+            <li><strong>Install Mise</strong> - Follow plan Phase 1</li>
+            <li><strong>Implement Go server</strong> - Follow plan Phase 2</li>
+            <li><strong>Update frontend</strong> - Follow plan Phase 3</li>
+            <li><strong>Test locally</strong> - Verify end-to-end workflow</li>
+            <li><strong>Create Dockerfile</strong> - Follow plan Phase 5.1</li>
+            <li><strong>Deploy to Coolify staging</strong> - Test in production-like environment</li>
+            <li><strong>User acceptance testing</strong> - Get approval from stakeholders</li>
+            <li><strong>Production deployment</strong> - Go live with monitoring</li>
+        </ol>
+    </div>
+
+    <div class="section" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white;">
+        <h2 style="color: white; border-color: white;">💡 Final Recommendation</h2>
+        <p style="font-size: 1.1em; line-height: 1.8;">
+            <strong>Proceed with Dockerfile-based deployment to Coolify.</strong> This approach gives you:
+        </p>
+        <ul style="font-size: 1.05em;">
+            <li>✓ Reproducible builds</li>
+            <li>✓ Tiny production images (~15MB)</li>
+            <li>✓ No binary versioning issues</li>
+            <li>✓ Full control over build process</li>
+            <li>✓ Easy rollback via Coolify</li>
+        </ul>
+        <p style="font-size: 1.1em; margin-top: 20px;">
+            <strong>Avoid committing binaries to git.</strong> The Docker multi-stage build compiles on-demand with excellent caching, making build times negligible after the first deployment.
+        </p>
+    </div>
+
+    <div style="text-align: center; padding: 20px; color: #6B7280; font-size: 0.9em;">
+        <p>Plan generated: May 3, 2026 | Estimated timeline: 6-8 hours | Target: Coolify deployment</p>
+    </div>
+</body>
+</html>

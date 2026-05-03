@@ -1,0 +1,6 @@
+[tools]
+go = "1.23"
+
+[env]
+CGO_ENABLED = "0"
+GOOS = "linux"

@@ -1,0 +1,29 @@
+# Binaries
+bonmech-server
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Environment files
+.env
+
+# Go
+*.out
+*.test
+vendor/
+
+# Frontend
+frontend/dist/
+frontend/node_modules/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
